@@ -4,6 +4,14 @@ from dotenv import load_dotenv
 # Load environment variables from .env file
 load_dotenv()
 
+
+def database_url(default=None):
+    """DATABASE_URL as SQLAlchemy wants it: Neon / Vercel give postgres://, SQLAlchemy needs postgresql://."""
+    url = os.environ.get('DATABASE_URL') or os.environ.get('POSTGRES_URL') or default
+    if url and url.startswith('postgres://'):
+        url = 'postgresql://' + url[len('postgres://'):]
+    return url
+
 class Config:
     """Base configuration class."""
     SECRET_KEY = os.environ.get('SECRET_KEY') or 'dev-secret-key'
@@ -19,7 +27,7 @@ class Config:
     LINKSHUB_CORE_URL = os.environ.get('LINKSHUB_CORE_URL') or 'https://core.linkstechnologies.io'
     
     # CORS Configuration
-    CORS_ORIGINS = os.environ.get('CORS_ORIGINS', '').split(',') if os.environ.get('CORS_ORIGINS') else ['*']
+    CORS_ORIGINS = [o.strip() for o in os.environ.get('CORS_ORIGINS', 'https://crownflow.app,https://bench.linkstechnologies.io').split(',') if o.strip()]
     
     # API Configuration
     API_VERSION = os.environ.get('API_VERSION') or 'v1'
@@ -31,31 +39,29 @@ class Config:
 class DevelopmentConfig(Config):
     """Development configuration."""
     DEBUG = True
-    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL') or \
-        'sqlite:///case_service_dev.db'
+    SQLALCHEMY_DATABASE_URI = database_url('sqlite:///case_service_dev.db')
     LOG_LEVEL = 'DEBUG'
 
 class QAConfig(Config):
     """QA/Testing configuration."""
     DEBUG = False
     TESTING = True
-    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL') or \
-        'sqlite:///case_service_qa.db'
+    SQLALCHEMY_DATABASE_URI = database_url('sqlite:///case_service_qa.db')
     LOG_LEVEL = 'INFO'
 
 class ProductionConfig(Config):
     """Production configuration."""
     DEBUG = False
-    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL') or \
-        'postgresql://username:password@localhost/case_service_prod'
+    SQLALCHEMY_DATABASE_URI = database_url('postgresql://username:password@localhost/case_service_prod')
     LOG_LEVEL = 'WARNING'
     
     # Enhanced security for production
     SQLALCHEMY_ENGINE_OPTIONS = {
         'pool_pre_ping': True,
-        'pool_recycle': 300,
+        'pool_recycle': 280,   # serverless: Neon closes idle connections
         'pool_timeout': 20,
-        'max_overflow': 0
+        'pool_size': 1,
+        'max_overflow': 2
     }
 
 # Configuration mapping

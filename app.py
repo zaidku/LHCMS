@@ -10,7 +10,8 @@ from routes.case_routes import api as cases_ns
 def create_app(config_name=None):
     """Application factory pattern for creating Flask app."""
     if config_name is None:
-        config_name = os.getenv('FLASK_ENV', 'default')
+        # on Vercel the production settings (Postgres) unless FLASK_ENV says otherwise
+        config_name = os.getenv('FLASK_ENV') or ('production' if os.getenv('VERCEL') else 'default')
     
     app = Flask(__name__)
     app.config.from_object(config[config_name])
@@ -112,10 +113,8 @@ def configure_logging(app):
     logging.basicConfig(
         level=log_level,
         format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-        handlers=[
-            logging.StreamHandler(),
-            logging.FileHandler('case_service.log')
-        ]
+        # on Vercel the disk is read-only: logs go to the console (Vercel keeps them); a log file only when running locally
+        handlers=[logging.StreamHandler()] + ([] if os.environ.get('VERCEL') else [logging.FileHandler('case_service.log')])
     )
     
     # Set specific loggers
